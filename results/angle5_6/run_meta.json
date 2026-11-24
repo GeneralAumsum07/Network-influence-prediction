@@ -1,0 +1,57 @@
+{
+  "config": {
+    "seeds": [
+      0,
+      1,
+      2,
+      3,
+      4
+    ],
+    "a5_radii": [
+      1,
+      2,
+      3
+    ],
+    "a6_radii": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "leak": [
+      "boundary_porosity",
+      "edges_leaving_ego",
+      "local_conductance_2",
+      "growth_ratio_2",
+      "growth_ratio_3"
+    ],
+    "estimator": "make_rf",
+    "n_splits": 5
+  },
+  "inputs": {
+    "data/cache/cache_features_ca-GrQc.csv": "2f645546ca28047bed070a9ce35cbc6c40af51515b89bbbed09a39b66108cfc8",
+    "data/cache/cache_targets_ca-GrQc.csv": "1df6f7bff41a5c58d8aaf6f1c7b40eaeb5d92c0bc0f38b2bf0b1d68cf2647d62",
+    "data/cache/cache_registry_ca-GrQc.csv": "efcedbd88528c365ab7d6b2237395a02b94616081388a334d7f86905c442e742",
+    "data/ca-GrQc.txt": "f8ce6e931e068b878044b783da99ef603f566c87bcbce7991cd53720879f1660",
+    "data/cache/cache_features_ca-HepTh.csv": "9278e11b5003f2fc506b32bd7e00115dfb5af19d296f6cf4dcec6805cfdd3c3d",
+    "data/cache/cache_targets_ca-HepTh.csv": "d3c35bddb7a902a4b5d5be0957a1aa8fdd62afc972592adf158608257ed029fe",
+    "data/cache/cache_registry_ca-HepTh.csv": "90fba85430a8b783cdb14d3190fefd6c48a5ffa6909322d435307532ee22f29f",
+    "data/ca-HepTh.txt": "8ce8a9aa75f0617d574a8109a6f8b189a9e38d214a6698ceaf25b2eecc873e90",
+    "data/cache/cache_features_email-Eu-core.csv": "4efdc8bb934cb93197f25db710ffc5b7af640e919453b25ba09975fb84de3477",
+    "data/cache/cache_targets_email-Eu-core.csv": "1fd4a54d1a7d33c4a1fe8dc8de300ea7819de79be1acc2d677ed6ed5df8ce04a",
+    "data/cache/cache_registry_email-Eu-core.csv": "ab437192b824d7a08571ff41cdddd57544e51c23ee6eb4ef38ecb141d3f24457",
+    "data/email-Eu-core.txt": "23e0ca0bce21a053025e78f7e9691ac9210ae806a0689bd5edff3c3bac572d4c",
+    "data/cache/cache_features_facebook_combined.csv": "5caac9550916c35859bfc1f14876f379dc41b2ca2993e2480afdba70d29b1382",
+    "data/cache/cache_targets_facebook_combined.csv": "de49d1a9d4b3a9af2b04b65c19089d4bd757a8723eb1c720f49227534addbfe9",
+    "data/cache/cache_registry_facebook_combined.csv": "a6754f61ad2402e7cf7b224c1b9b99c57e9c57be993da77ce6289048197f9e7a",
+    "data/facebook_combined.txt": "f41c026ed8af3cc3359f1ca5573d0605fb09ae0eefa34544b820fd8c6e2ef296",
+    "data/cache/cache_features_p2p-Gnutella08.csv": "f51a276a3fe1ad0b5227fde987135e136a8de3a3991665dfabaa7fb01a2bd7e4",
+    "data/cache/cache_targets_p2p-Gnutella08.csv": "1247ac7aa2e58cb2922fedd2b335720e114e787b8a8489c164eaa8f7ed7b57a6",
+    "data/cache/cache_registry_p2p-Gnutella08.csv": "f50359068263c3c9b9050d643c10e016c6b908d340dd37950d2f277881ae6be8",
+    "data/p2p-Gnutella08.txt": "fecc14ef3c36ac13210bf9618cec773d7354ec9b033fe716a3af3fb815049499"
+  },
+  "probe_sha256": "a977c3a3b280e2c4604d03fabb7aa19534cf81df3348df3d58870a6a2ea86acf",
+  "module_sha256": "4adee56c078820aa5a472ae0aca662bec9bbd7f9a4f7bd79ec4a726aaf4bc959",
+  "prereg_sha256": "9cd75a255f5b3d5f795aaae1bdfe262db2b343098529309ec6ac7274e59f2605",
+  "created_utc": "2026-11-23T10:21:21+00:00"
+}

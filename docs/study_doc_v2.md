@@ -19,6 +19,15 @@ The single rule that protects the entire project: **a global measurement may nev
 
 **Nothing in this project is inherited.** We take no published result, no reported number, and no claim about which radius works as given. Algorithm *definitions* are specifications we implement ourselves and then verify against an independent reference. Every number in Part VII is one we measured.
 
+**How the document is ordered.**
+- §17–§26k are the main radius × richness sweep and its follow-ups, in the order they were done.
+- The unnumbered sections after §26k are the pre-registered lanes, plus two late comparisons.
+- Corrections are dated and kept beside the text they correct, not substituted for it. If a
+  paragraph is followed by a "Superseded", "Reversed" or "Updated" block, the block is the
+  current reading.
+
+Last brought up to date 2026-11-24 (Angles 5 and 6 scored; claim wording set for the pre-registered lanes).
+
 ---
 
 # PART I — THE PROBLEM
@@ -478,12 +487,12 @@ Every result is reported against this ladder:
 
 ## 9. Module structure
 
-The codebase is a Python package, `influence/`, of eight modules.
+The codebase is a Python package, `influence/`. *(Updated 2026-11-23. This section listed eight modules and 43 features; the package now has 22 modules and the registry 171 features, §6.)* The core pipeline:
 
 | Module | Responsibility |
 |---|---|
 | `preprocessing.py` | Loading and the cleaning protocol; the `Network` container |
-| `features.py` | All 43 local features, with hop/tier/cost-group tagging and per-hop timing |
+| `features.py` | All 171 registered local features, with hop/tier/cost-group tagging and per-hop timing |
 | `dynamics.py` | IC and SIR simulators, edge-probability conventions, full distributions |
 | `criticality.py` | Non-backtracking operator, Ihara-Bass form, β_c |
 | `targets.py` | Ground truth, variance residual, and the leakage guard |
@@ -492,6 +501,28 @@ The codebase is a Python package, `influence/`, of eight modules.
 | `structure.py` | Whole-network descriptors, **and** the per-node global quantities the failure atlas profiles against |
 | `graphlets.py` | Graphlet orbit counts via ORCA, their measured radius tags, and the brute-force reference that checks them |
 | `robustness.py` | Damaged views of a network for Angle 4 - the one place a Network is built without the LCC restriction, deliberately |
+| `estimators.py` | The learners the sweep may use. The random forest is the default; the alternatives exist for the estimator-invariance test (§26c) |
+
+Infrastructure that keeps long runs honest:
+
+| Module | Responsibility |
+|---|---|
+| `checkpoint.py` | Append-only resume log for the long analysis scripts, so a host reset loses one unit of work, not the whole step |
+| `sweep_inputs.py` | Binds a stage-2 sweep to the hashes of the exact inputs it was fitted on. Stage 2 resumes on a cell's *presence*, and this is what stops a resumed sweep mixing rows fitted on different feature tables |
+| `oof_arms.py` | Which stored out-of-fold archive a reader opens. Betweenness has two (raw and log1p, §26b), and reading the wrong one silently changes every downstream number |
+
+Lane modules (the sections after §26k). Each exists so that a lane's computation is exact, separately verified, and does not edit a file whose hash another lane has recorded:
+
+| Module | Responsibility |
+|---|---|
+| `local_dynamics.py` | Exact symmetric live-edge IC that preserves production's random-draw order. It is the basis of the truncated local IC lane, and its labels reproduce the cascade cache |
+| `seed_sets.py` | Exact component-union influence of a seed set; nothing is fitted |
+| `nonbacktracking_local.py` | Exact non-backtracking walk counts of lengths 1–3, the iterative-metrics baseline |
+| `branch_anisotropy.py` | Order-invariant hop-two branch features: how a node's 2-ball divides among its neighbours |
+| `r1_ablation.py` | The contract for the radius-one structural ablation of §26k.3 |
+| `threshold_dynamics.py` | Deterministic fractional-threshold cascades with N[i] seeding (complex contagion) |
+| `threshold_local.py` | The same cascade with only the r-ball allowed to activate: what a radius-r observer can know exactly |
+| `nb_spectrum.py` | Non-backtracking spectral gap, 1 − \|λ₂\|/λ₁ of the Ihara-Bass matrix, a certificate descriptor |
 
 **The one module that needs watching is `structure.py`.** Nothing in it may ever enter the feature matrix. Its first half is per-network descriptors, which are safe because they never have the shape of a feature column. Its second half — `core_numbers`, `distance_to_hubs` — is per-node and global, so it looks exactly like a feature and is the genuinely dangerous part. Those exist because the failure atlas can only describe what locality is blind to using information the model was denied. The leakage guard is the backstop: `coreness` and `k_shell` are both forbidden substrings, so such a column reaching the feature matrix aborts the run.
 
@@ -508,7 +539,10 @@ Runner scripts, in order:
 | `analysis/analyse_features.py` | Feature-table audit: exact identities, effective dimensionality, and the tier test |
 | `analysis/analyse_robustness.py` / `figures/make_fig3.py` | Angle 4: local prediction against recomputation on damaged graphs |
 | `analysis/analyse_betweenness.py` | The betweenness tie-block analysis |
-| `checks/verify_pipeline.py` / `checks/verify_generators.py` | The two verification suites |
+| `analysis/analyse_closed_form.py` | Every classical local rule at matched radius, on every target |
+| `analysis/analyse_beta_sweep.py`, `analyse_threshold_arm.py`, `analyse_certificate.py`, `analyse_transfer.py`, `analyse_seed_sets.py` | Score the β-sweep, complex-contagion, certificate, transfer and seed-set lanes |
+| `probes/probe_*.py` | One-off measurements outside the stage 1/stage 2 grid: each writes to its own `results/` folder and never edits a production cache |
+| `checks/verify_*.py` | The verification gates, §12 |
 
 **Predictions are kept, not recomputed.** Every sweep cell predicts every node out-of-fold and used to discard the result, which meant the failure analysis could not be done without re-running the entire grid. They are now written to `cache_oof_<tag>.npz` keyed `target|radius|richness|seed` — one float per node per cell, about 5 MB per network, against the fifteen minutes of fitting that produced them.
 
@@ -561,6 +595,28 @@ Nothing is assumed. Each implementation was checked against an independent refer
 | graphlet orbit counts (ORCA) | our own enumeration of every connected induced subgraph, classified from first principles, on four graph families | all 15 orbits exactly identical |
 | 5-node graphlet orbit counts (ORCA) — *row added* | first-principles enumeration of the 21 connected 5-node graphs / 58 orbits on four generated fixtures (`checks/verify_pipeline.py` 2c-5) | all 58 columns match under one bijection; three labels pinned by structure; the remaining numbering and the recovery equations are inherited from ORCA — see §26k.3 |
 
+**Gates added since (2026-09 to 2026-11).** Each is a standalone `checks/verify_*.py` that prints `ALL CHECKS PASSED` or exits non-zero:
+
+| Gate | Checks | Against |
+|---|---|---|
+| `verify_locality.py` | every feature tagged hop h is computable from what a radius-h observer sees | the whole-graph feature table, on the observer's view built as a real graph: the induced h-ball plus one pendant stub per outside neighbour of each boundary node, so boundary degrees are true. Run 2026-11-23: 0 violations in 16,020 comparisons, on Holme-Kim, BA, WS and ER fixtures (n ≈ 150, 12 nodes × r = 0..3) |
+| `verify_local_dynamics.py` | exact live-edge IC | independent shortest-path fixtures; labels reproduce the production cascade cache bit for bit |
+| `verify_seed_sets.py` | set influence | a brute-force oracle on tiny graphs |
+| `verify_nonbacktracking_local.py` | NB walk counts, lengths 1–3 | independent enumeration |
+| `verify_branch_anisotropy.py` | branch features | fixtures, order invariance, fail-closed inputs |
+| `verify_threshold_dynamics.py` | fractional-threshold cascades | hand-computed cases and a sequential-queue implementation |
+| `verify_threshold_local.py` | r-local threshold cascades | hand cases, a BFS-ball implementation and the four registered properties |
+| `verify_nb_spectrum.py` | NB spectral gap | Arnoldi against a dense solve; M against an explicit B; λ₁ against 1/β_c |
+| `verify_criticality.py` | epidemic-threshold estimates | analytical cases |
+| `verify_beta_sweep.py` | the β-sweep scorer | a synthetic self-test, 72/72 |
+| `verify_calibration.py` | the graphlet-orbit radius tables | regression pins |
+| `verify_r1_ablation.py`, `verify_buffered_cv.py`, `verify_structural_target_noise*.py`, `verify_paired_target_noise.py`, `verify_c3_*.py` | the §26h–§26k analyses | fixtures and arithmetic checks; no model is fitted |
+| `verify_robustness_rerun.py` | the 2026-09-12 Angle 4 re-run | the archived file. CHECK 1 pins a known, explained difference, and fails if that difference or the rows that do reproduce change |
+| `verify_brava_corpus_identity.py` | the local copy of the external benchmark corpus | its recorded hashes |
+| `verify_docs.py` | this document's numbers and links | the artefacts they cite |
+
+*Limit of the locality gate (code review, 2026-11-23).* At r = 3 the fixtures are nearly exhausted on two families: the median 3-ball covers 94% of the Holme-Kim fixture and 72% of the BA fixture. A hop-3 column computed from the whole graph would therefore often pass there. WS and ER keep the test meaningful at r = 3.
+
 **On the merged traversal.** Shell statistics and Collective Influence used to walk every node's neighbourhood four separate times — once for the shells and once per CI radius — which was 78–94% of feature-extraction time across the corpus. They now share one traversal. The reference implementations are kept precisely so the fast path can be checked against them, the same discipline applied to Brandes betweenness and the Ihara-Bass eigenvalue. The check is bit-for-bit equality, not approximate agreement.
 
 **On the igraph fast path.** We wrote Brandes' algorithm ourselves first and confirmed it matches. Using the C implementation afterwards for large graphs is a speed decision, not an inherited result — the algorithm is a specification and we have verified our reading of it.
@@ -580,6 +636,13 @@ qualifies it. Completed analysis does not mean a positive prediction or a resolv
 | A7 target noise | `docs/prereg/prereg_A7_target_noise.md`; `results/results_target_noise_scored.csv`; §26h | Scored refit arm complete. Dynamic-tier paired follow-through complete (40 retained / 1 lost flag after the re-run); headline structural-tier comparisons remain unmeasured. |
 | C5 matched-radius closed form and C6 residual autocorrelation | `results/results_betweenness_k.csv`, `results/results_moran_correlogram.csv`, `results/results_moran_zeroset.csv`; §26f–§26g | Closed-form comparison and diagnostic complete; they do not supply learned baselines or blocked CV. |
 | C3 external benchmark analysis and C4 reporting | §26i–§26j, scored C3 tables, C4 audit/reporter and verification logs | Bounded implementation complete; prospective external validation and later confirmation remain separate. |
+| Structural target noise, buffered CV, radius-one attribution | §26k.1–§26k.3 | Measured. The 5-node orbit counts' independent verification has the limits stated in §26k.3. |
+| Local-IC, seed-set, iterative-metrics and anisotropy lanes | `docs/prereg/prereg_phase6_5_lanes.md`; the sections after §26k | Scored. Add-one fits and the reconstruction gate closed the iterative-metrics and anisotropy lanes (2026-11-21). Claim wording for Local-IC, seed sets and the iterative metrics set 2026-11-23, in each lane's section. |
+| β-sweep | `results/phase6_5_beta/`; "Does the horizon peak at the epidemic threshold?" | Prediction not supported; stop rule fired. r\* sits at the edge of the radius grid, so "flat" is not invariance. |
+| Complex contagion | `results/phase7_threshold/`; "Complex contagion" section | Counter supported for the learned model. The exact r-local probe shows the information itself keeps rising. |
+| Certificate on a synthetic corpus | `results/phase7_certificate/`; "Does the degree-tail exponent set the horizon?" | FLAT on a reduced protocol; realisation noise is sixfold the fitting-seed noise; the 31-graph corpus was not fitted. |
+| Closed-form rules at matched radius | `results/RESULTS_closed_form.txt` | In-sample rule selection; includes the non-local `perc_reach`. |
+| Leave-one-graph-out transfer | `docs/prereg/prereg_transfer.md`; `results/RESULTS_transfer.txt` | Provenance caveats from the 2026-11-23 review; the percentile arm is post hoc and not strictly local. |
 
 **Every swept cell carries seed variability, not total uncertainty.** Each grid cell is run at ten seeds, varying both the cross-validation split and the forest's own randomness. This is not cosmetic: the conclusions rest on tau differences of 0.001 to 0.02, and at a single seed none of them could be distinguished from run-to-run noise. Marginal gains are computed *paired* — differencing within a seed before averaging — which cancels the shared fold noise and makes the test far sharper.
 
@@ -615,9 +678,9 @@ The original formulation:
 g_r(v) = 1 − b_r(v) / b(v)     ∈ [0, 1]
 ```
 
-where b_r(v) counts only pairs with both endpoints inside the r-ball. Then: can a node predict its *own* gap from local features? It cannot see past its boundary, but `boundary_porosity` and the growth ratios describe how leaky that boundary is. Already implemented as features, so the experiment is ready to run.
+where b_r(v) counts only pairs with both endpoints inside the r-ball. Then: can a node predict its *own* gap from local features? It cannot see past its boundary, but `boundary_porosity` and the growth ratios describe how leaky that boundary is. Already implemented as features, so the experiment is ready to run. *(Run and scored 2026-11-23 against its own preregistration; see "Can a node read its own locality gap?" after the transfer section. Short answer: yes, moderately, τ 0.56–0.76 at r = 2. The leakiness columns alone are not enough, and degree carries almost none of it. Earlier in the day this line read "it has not been run; this half of Angle 5 is still open".)*
 
-**Angle 6 — Spread volatility.** **Delivered.** `spread_cv` and the variance residual `spread_resid` are both swept on all five networks; see §23. The result is a genuine cross-network contrast rather than a single number: on the dense network the raw volatility signal is essentially the mean in disguise, and on the two sparse ones a large residual signal survives with the longest horizon of any target measured. Remaining: the archetype map.
+**Angle 6 — Spread volatility.** **Delivered.** `spread_cv` and the variance residual `spread_resid` are both swept on all five networks; see §23. The result is a genuine cross-network contrast rather than a single number: on the dense network the raw volatility signal is essentially the mean in disguise, and on the two sparse ones a large residual signal survives with the longest horizon of any target measured. The archetype map was run and scored on 2026-11-23; see "The archetype map" after the transfer section. *(This sentence previously ended "Remaining: the archetype map.")*
 
 ## 14. The structural control arm (built)
 
@@ -637,7 +700,12 @@ Generated graphs are written out as plain edge lists and go through `pipeline/st
 
 **Read before plotting anything against gamma.** `analysis/gamma_uncertainty.py` measures how precisely the tail exponent can be estimated at our network sizes. The answer is: not very. The MLE is essentially exact at a *known* `xmin` (error < 0.007), but `xmin` is chosen by minimising a KS distance and that selection dominates the uncertainty — bootstrap standard deviation of 0.10 to 0.38 at n = 6,300. At n = 1,000 with a steep tail the estimator fails outright, fitting the bulk instead of the tail and returning 1.81 for a graph built at 3.4. `fit_power_law_tail` therefore returns a `reliable` flag and a `tail_fraction`, and the gamma family is plotted against the generator's **target** gamma, which has no measurement error. Any figure showing gamma for a *real* network needs an error bar on it.
 
-What remains is running the sweep across the generated corpus, and the criticality sweep: measuring r\* as p moves through β_c to test whether the required radius peaks at the tipping point.
+*(Updated 2026-11-23.)* Both runs this paragraph listed as remaining have now been made, in reduced form:
+
+- **The generated corpus.** The certificate lane fitted the γ family (eight Chung–Lu graphs at n = 5000) and the three controls on a reduced protocol. The verdict was FLAT, and the stop rule kept the full 31-graph corpus unfitted. The clustering, assortativity and community families have still never been swept.
+- **The criticality sweep.** The β-sweep measured r\* at five multiples of β_c on the five real networks. It found no peak at the tipping point within r ≤ 3.
+
+Both are reported after §26k.
 
 ---
 
@@ -652,7 +720,9 @@ What remains is running the sweep across the generated corpus, and the criticali
 | **scikit-learn** | Random forest regressor, k-fold CV, metrics | |
 | **matplotlib** | Figures | |
 | **ORCA** | Graphlet orbit counts for the subgraph tier | Single C++ file, vendored and built locally; verified against our own enumeration |
-| **PyTorch Geometric** (planned) | GraphSAGE for the neural comparison | Respects locality by construction |
+| **PyTorch Geometric** (deferred) | GraphSAGE for the neural comparison | Respects locality by construction. Not started (2026-11-23). It is deferred to a separate environment so that the pinned CPU environment stays unchanged |
+
+**CPU, by measurement.** The sweep's parallelism lies across thousands of small, independent fits, not inside one large fit. When a GPU build of XGBoost was measured as a candidate on this hardware (2026-09-01), it ran at 0.65× the speed of the 16-core CPU path. Every result in this document is fitted on CPU with scikit-learn.
 
 ## 15. Performance notes
 
@@ -699,6 +769,11 @@ A 5.68e-14 wobble in a prediction becomes 5.08e-08 in τ because τ is a *rank* 
 So the honest claim is not "bit-identical" but: **reproducible to 5e-08 in τ, which is far below the reported precision, and exactly reproducible if you set `n_jobs=1`.** Anyone needing bit-exactness for an audit can have it for a tenfold slowdown; nobody needs it for a conclusion in this project.
 
 What the seed discipline does still buy is the important part: any future change to a reported number at the precision we quote is a real change in the code or the data, never drift.
+
+### Two practices added since (2026-09 to 2026-11)
+
+- **Equality guards take their tolerance from a documented guarantee.** A guard that compares a re-run with a stored value is set to the bound its source guarantees: the eigensolver's convergence tolerance for β_c, and 1e-6 to 1e-5 for refit scores under `n_jobs=-1`, which is the scale of the forest nondeterminism measured above (the anisotropy add-one fits needed 1e-5). It is never set byte-exact, and never to whatever the last run happened to produce. Both of the other choices stopped long runs on differences the numerics already explain. The β-sweep disclosures say where each one was changed.
+- **Long runs resume, and are bound to their inputs.** Analyses that fit for hours write each finished unit to an append-only log (`influence/checkpoint.py`). Stage-2 sweeps record the hashes of the inputs they were fitted on (`influence/sweep_inputs.py`), so a resumed sweep cannot mix rows from two different feature tables. Recorded hashes are never rewritten to get past a resume guard. When an input changes, the run starts again.
 
 ---
 
@@ -1389,11 +1464,11 @@ This is the **second** place email-Eu-core is the odd one out: it is also the on
 > signal, and they are hop-2 quantities. What survives of Finding 3's richness half is
 > smaller and lives one hop further out: subgraph gains of +0.001 to +0.006 at r≥2 on the
 > spread targets, and the facebook betweenness rung at r=2 (§26a). The step-decomposition
-> table that follows and its "It is the step from 4-node to 5-node graphlets" heading are
-> the three-network, pre-retag record; §26k.3 carries the five-network reversal
-> (17/20 → 0/20 flagged cells for the 5-node step).
+> table that follows is the three-network, pre-retag record. Its heading read "It is the
+> step from 4-node to 5-node graphlets, and nothing else" until 2026-11-23. §26k.3 carries
+> the five-network reversal (17/20 → 0/20 flagged cells for the 5-node step).
 
-### It is the step from 4-node to 5-node graphlets, and nothing else
+### The r=1 step decomposition: three networks, pre-retag, conclusion reversed
 
 Decomposing the r=1 subgraph tier, ten seeds, paired.
 
@@ -1460,6 +1535,12 @@ Decomposing the r=1 subgraph tier, ten seeds, paired.
 > tables rested on the same shallow tag (inferred, not separately measured). The first two
 > bullets stand: the 4-node orbit step still flags nothing, and the non-orbit subgraph step
 > still flags exactly the two `betweenness` cells, with unchanged magnitudes.
+>
+> **The open decision this paragraph claimed to answer was closed on 2026-11-23 as "keep,
+> no claim"** (Part IX). 5-node orbits stay in the default subgraph tier, because removing
+> them would change every published subgraph-tier cell. No write-up may claim they earn
+> their cost. No 4-node against 5-node ablation exists at r ≥ 2. The only evidence there is
+> for the orbit group as a whole.
 
 ### Depth still wins, by roughly an order of magnitude
 
@@ -1473,6 +1554,16 @@ The largest richness gain anywhere is +0.035. One extra hop buys up to +0.376. T
 > the sparse networks; the *ratio* is a property of the network, not a constant. The
 > paragraph is kept because the three-network measurement it reports is correct and the
 > revision is easier to read against it.
+>
+> **Updated 2026-11-23: both richness numbers have since moved down.** The +0.035 was the
+> 5-node step at r=1, and that step came from six orbits mis-tagged hop 1. After the retag,
+> the r=1 subgraph gain is zero on every spread target. The +0.129 was the raw squared-error
+> arm. On the reported log1p arm, facebook's subgraph rung at r=2 is +0.0436 (table at the
+> top of this section). So the largest richness gain in the current tables is +0.0436. On
+> the same facebook cell, on the same arm, the r1→r2 hop is worth +0.1138 (§24). Depth
+> wins there by about 2.6×, not by an order of magnitude, and by more everywhere else. "The
+> ratio is a property of the network" therefore still holds. "Richness is not nothing" now
+> rests on gains of +0.001 to +0.006 at r ≥ 2 and on that one facebook betweenness rung.
 
 ### The dynamic tier is measurably positive and still negligible
 
@@ -1564,6 +1655,7 @@ orbits add nothing over 4-node at r=1 (§16, §26k.3: 17/20 → 0/20 flagged cel
 no asymmetry left to explain at r=1. The edge-orbit result stands on its own: under the
 reported objective, widening the edge vocabulary buys at most +0.0014 on any network at any
 radius.
+
 ## 21. Finding 4 — the horizon is a property of the network, and specifically not of its density
 
 **Revised on the five-network corpus (2026-08-27).** The three-network version of this finding argued that density does not determine the horizon, resting on a single coincidence: ca-GrQc and Gnutella have almost the same mean degree and behave differently. That is one data point and it could have been luck. Adding ca-HepTh and facebook_combined was designed to break the argument if it was wrong, and it did not break it — it made it much stronger, because the two additions form a matched pair on each side.
@@ -1623,6 +1715,13 @@ Degree-versus-spread rank correlation on email-Eu-core, as p sweeps through mult
 
 The correlation dips to a **minimum near criticality**. That is exactly the regime where looking beyond degree pays most — and therefore the regime where our question is most interesting. It also justifies running at a small multiple of β_c rather than at an arbitrary p.
 
+> **Tested 2026-11-02, and it does not carry over to the horizon.** This finding motivated
+> the registered hypothesis that the *radius* needed, and not just degree's weakness, peaks
+> near criticality. The β-sweep (section after §26k) found r\*_noise flat at the radius-grid
+> edge on both primary networks, email-Eu-core and p2p-Gnutella08, at every multiple from 0.8
+> to 3.0. What this table shows (degree is weakest near m ≈ 1) still stands. What it
+> suggested, that the horizon is longest there, was not supported at r ≤ 3.
+
 ## 23. Finding 6 — volatility beyond the mean is predictable on some networks and not others
 
 `spread_resid` is spread volatility with the mean's mechanical contribution regressed out (§2.3). It is the control against the objection that a good volatility result is just the mean predicted twice. It had been implemented and never run. Run, it says:
@@ -1663,24 +1762,27 @@ A large share of nodes have betweenness **exactly zero**. Kendall τ-b drops pai
 
 So on ca-GrQc most of the "prediction problem" is one binary question.
 
-**The five-network corpus sharpens this caveat considerably (2026-08-27).** The zero-inflation is not a fixed nuisance — it varies from 71% of scored pairs down to 16%, and it varies *inversely* with how hard the betweenness problem actually is. The two collaboration graphs, where τ looks best (0.92 at r=3), are the two where the score is most inflated: roughly two thirds of what τ rewards there is the zero/nonzero question, which §24 shows has an **exact** local answer. facebook_combined, where only 16% of scored pairs are that question, is the cleanest betweenness measurement in the corpus — and it is also where locality does worst: degree alone reaches τ = 0.30, and even at r = 3 the full structural model reaches only 0.85.
+**The five-network corpus sharpens this caveat (2026-08-27; rewritten 2026-11-23 on the reported arm).** *(The previous version read the raw squared-error arm that §26b replaced. There facebook_combined reached τ = 0.30 at r=0 and 0.85 at r=3 with r\* = 3, and the paragraph concluded that locality does worst on facebook and that early saturation is "substantially an artefact of which networks happened to be in the corpus". Neither the level nor the r=3 horizon survives the corrected objective, so the conclusion is replaced rather than caveated.)*
 
-Put the two together and the ordering reverses. On the inflated networks locality looks near-perfect at betweenness; on the network where the metric is not doing the work for us, betweenness is the hardest target measured and has the longest horizon (r\* = 3 at ε = 0.02, §21). The saturation conclusion survives on the collaboration graphs, but **the corpus-wide impression that "betweenness saturates early" is substantially an artefact of which networks happened to be in the corpus**. It does not hold on the one graph where the target is nearly zero-free. And that question has an **exact local answer**:
+The zero-inflation is not a fixed nuisance. It runs from 71% of scored pairs down to 16%, and it is largest on the two collaboration graphs, where roughly two thirds of what τ rewards is the zero/nonzero question. facebook_combined, where only 16% of scored pairs are that question, is the cleanest betweenness measurement in the corpus. On the reported arm (`results/RESULTS_betweenness.txt`; r\* from §26b, "Does the horizon move?"):
 
-> **Re-derived 2026-11-21 against the reported (log1p) arm.** The τ figures and the horizon in
-> this introduction come from the raw squared-error arm that §26b replaced. On the reported
-> arm (`results/RESULTS_betweenness.txt`, regenerated 2026-11-21 with no difference from the
-> committed file):
-> - The ca-GrQc r0→r1 jump is **+0.3637** (raw +0.3759). It is still the largest betweenness jump in the corpus.
-> - The collaboration graphs reach 0.9283 and 0.9199 at r=3.
-> - facebook_combined reaches **0.5944** at r=0 and **0.9303** at r=3 (raw 0.30 and 0.85). At r=3 that is second of five, behind p2p-Gnutella08 (0.9387).
-> - facebook betweenness has r\* = 2 at ε = 0.02, not 3 (§26b, "Does the horizon move?").
->
-> So "where locality does worst" and "the longest horizon" describe the raw arm only. The
-> zero-set facts and the table above are unchanged. Whether this paragraph's conclusion still
-> holds on the reported arm is left open; the numbers above are the evidence for that decision.
-> That conclusion is that the impression of early saturation is substantially an artefact of
-> which networks are in the corpus.
+| Network | zero-vs-nonzero share | τ r=0 | τ r=1 | τ r=2 | τ r=3 | r\* at ε = 0.02 |
+|---|---:|---:|---:|---:|---:|---:|
+| ca-GrQc | 71.0% | 0.5560 | 0.9197 | 0.9288 | 0.9283 | 1 |
+| ca-HepTh | 65.4% | 0.6611 | 0.9024 | 0.9193 | 0.9199 | 1 |
+| p2p-Gnutella08 | 43.5% | 0.8848 | 0.9235 | 0.9357 | 0.9387 | 1 |
+| email-Eu-core | 26.3% | 0.7831 | 0.9078 | 0.9131 | 0.9134 | 1 |
+| **facebook_combined** | **15.6%** | 0.5944 | 0.8095 | 0.9233 | 0.9303 | **2** |
+
+What the clean graph changes is **when** locality succeeds, not **how well**:
+
+- **The ceiling is not lower.** facebook reaches 0.9303 at r=3, second of five behind p2p-Gnutella08. It is not where locality does worst.
+- **The horizon is one hop longer.** facebook is the only network with r\* = 2 at ε = 0.02. Its r1→r2 gain is +0.1138; the largest elsewhere is +0.0169 (ca-HepTh).
+- So "betweenness saturates at r=1" holds on the four zero-inflated graphs and fails on the one that is nearly zero-free. Which networks are in the corpus decides the horizon the corpus reports. It does not decide the level reached by r=3.
+
+*Inference, not tested:* the extra hop on facebook buys the ranking of positive nodes, which the zero set cannot supply. Its positive-only τ rises from 0.7747 to 0.9096 at r1→r2; on ca-GrQc the same step adds +0.0389.
+
+The zero/nonzero question itself has an **exact local answer**:
 
 ### 24.1 The zero set, stated as a theorem *(formalised 2026-08-28)*
 
@@ -3573,7 +3675,9 @@ Three follow-up measurements, each designed before its results were seen: struct
 paired target uncertainty (§26k.1), buffered cross-validation (§26k.2) and radius-one
 attribution (§26k.3). Historical C3/A7/B1/B2 verdicts are unchanged. These measure
 conditional robustness; they do not establish total uncertainty, independent graph
-generalisation or an external two-number pilot.
+generalisation or an external two-number pilot. *(Graph generalisation was tested
+afterwards, on 2026-11-14, and largely failed on raw features. See "Leave-one-graph-out
+transfer" below.)*
 
 In the buffered CV, forty-five of 80 buffer decisions
 have a later significant lag after the first testable non-significant lag. This
@@ -3766,6 +3870,19 @@ project has verified about them and what it inherits.
 
 ---
 
+**The pre-registered lanes (2026-09 to 2026-11).** The sections from here to Part VIII
+report the lanes registered after the main sweep. Each was registered before its fits and
+scored against its own registration:
+- [the lanes preregistration](prereg/prereg_phase6_5_lanes.md): the iterative metrics,
+  branch anisotropy, truncated local IC, seed sets, the β-sweep, complex contagion and
+  the certificate;
+- [the transfer preregistration](prereg/prereg_transfer.md): leave-one-graph-out transfer;
+- [the Angle 5/6 preregistration](prereg/prereg_angle5_6.md): the locality gap and the
+  archetype map (2026-11-23).
+
+The closed-form comparison was not pre-registered. Unlike §17–§26k, these sections carry
+no § numbers. Where a lane's verdict is "not supported", that verdict is the result.
+
 ## Local iterative metrics and the comparison being tested
 
 Zhang, Hanjalic and Wang (2024) already study nodal influence through iterative
@@ -3852,6 +3969,14 @@ under the registered "absorbed" threshold of one half, although the gain is stil
 positive on every seed. On facebook_combined the full tier reconstructs NB3 (R² 0.9993),
 so the gate excludes it. Evidence: `results/phase6_5_addone_nb3_full/`.
 
+**Claim** *(set 2026-11-23)*. On mean IC spread, neither length-3 non-backtracking walk
+counts nor H-index3 matches the radius-2 node-tier forest on four of five networks. On email-Eu-core
+the walk count ties it to within 0.0004 τ, and H-index3 is 0.06 below it. As an added feature, the length-3 count raises the
+radius-2 forest on every seed of every network, but by more than 0.003 τ only on
+email-Eu-core. The iterative metrics are prior work and the lane claims nothing new about
+them. Because the two metrics use different observation radii, their head-to-head comparison
+is descriptive.
+
 ## Branch anisotropy
 
 This lane asks whether the way a node's second shell is divided among its first-hop
@@ -3899,6 +4024,14 @@ and its tau is unscored. Complete scores, feature-coverage columns and provenanc
 are in `results/phase6_5_local/`; the registered predictions and scored addendum
 are in [the lanes preregistration](prereg/prereg_phase6_5_lanes.md).
 
+**Claim** *(set 2026-11-23)*. Truncating the cascade itself at r live steps gives an untrained
+radius-r ranking of mean IC spread, with τ 0.79–0.95 at r = 3. On all five networks the
+structural forest at the same radius ranks better at r = 2 and r = 3. The margin is at least
+0.03 τ everywhere except email-Eu-core at r = 3, where it is 0.0197. So a
+fitted combination of structural features recovers more of a node's mean spread from its
+r-ball than the r-step dynamics do. The comparison is descriptive, not a measured learner
+advantage, because the two sides average different simulation draws.
+
 ### Seed sets: individually strong seeds can overlap heavily
 
 Selecting 50 nodes by training-half Monte Carlo individual spread achieved only
@@ -3922,6 +4055,433 @@ did not fire on any network. Full policy curves, selected nodes, paired-draw
 spreads and hash provenance are in `results/phase6_5_seed_sets/`; the complete
 table and verdicts are in the [scored preregistration](prereg/prereg_phase6_5_lanes.md).
 
+**Claim** *(set 2026-11-23)*. A ranking of single-node influence is not a seed-set policy. The
+50 individually strongest seeds reach 49–90% of greedy's held-out set spread, and less than
+55% on three of five networks, because strong seeds overlap. Inside the forest policies, set
+spread is already saturated at radius 0. So the locality of a node's own influence says
+nothing about how local good set selection is; that was not measured.
+
+## Does the horizon peak at the epidemic threshold? *(β-sweep, scored 2026-11-02)*
+
+Every other spreading result in this document runs at one infection rate, 1.5 × β_c. This
+lane asks whether that choice hides the regime that matters most. The registered hypothesis
+(H1) was that r\*(spread_mean) **peaks near criticality**, at m = β/β_c ∈ [1.0, 1.25]. The
+registered counter was the opposite: near threshold, cascades stay inside the 1–2 ball, so
+r\* is *smallest* near m ≈ 1 and rises with m.
+
+**Design.**
+- Five networks × m ∈ {0.8, 1.0, 1.25, 2.0, 3.0}: 25 units.
+- The unmodified stage 1 and stage 2, run in a separate directory per multiple.
+- Spread targets only; betweenness does not depend on p.
+- Ten seeds.
+- Primary rule: the noise-normalised horizon r\*_noise, the smallest radius within two
+  paired seed sd of the ceiling. Tier `node+edge+subgraph`. Primary networks: email-Eu-core
+  and p2p-Gnutella08.
+- On graphs of 1–8k nodes the non-backtracking β_c need not be the effective critical point.
+  So an empirical locator, m\*_χ (the peak of between-node variability of cascade size), was
+  recorded from the same draws before any sweep cell was fitted.
+
+r\*_noise for `spread_mean` across m = 0.8 / 1.0 / 1.25 / 2.0 / 3.0. The largest radius
+fitted, r = 3, is the ceiling radius in all 25 cells:
+
+| network | r\*_noise | m\*_χ | verdict |
+|---|---|---:|---|
+| **email-Eu-core** (primary) | 3 3 3 3 3 | 1.15 | flat: H1 does not stand |
+| **p2p-Gnutella08** (primary) | 3 3 3 3 3 | 1.20 | flat: H1 does not stand |
+| ca-HepTh | 3 3 3 3 3 | 2.35 | flat |
+| ca-GrQc | 2 3 3 3 3 | 3.00 (grid edge) | not scored: locator undetermined |
+| facebook_combined | 2 2 3 3 3 | 3.00 (grid edge) | not scored: locator undetermined |
+
+**Verdicts (registered).**
+- The prediction is **not supported**: both primary series are flat, so there is no peak.
+- The **stop rule fires**: H1 is dropped, and the certificate lane below runs at 1.5× only.
+- The counter is **not supported** on the primary networks either, because r\* does not
+  move there.
+- ca-GrQc and facebook_combined have the counter's shape, one step up to a plateau. They
+  are non-primary networks with an undetermined locator, so they carry no verdict.
+
+**What "flat" means (inference).** It means r\* sits at the edge of the radius grid, not
+that r\* is invariant to β. These data show r\* ≥ 3 at every multiple. The step from r = 2 to
+r = 3 is small but real. On the primary networks the paired τ gap is 2.0–39.5 times its
+2·sd yardstick, and its size varies with m, largest at m ≥ 1.25:
+
+| r=2 → r=3 gain | m = 0.8 | 1.0 | 1.25 | 2.0 | 3.0 |
+|---|---:|---:|---:|---:|---:|
+| email-Eu-core | 0.0019 | 0.0034 | 0.0050 | 0.0048 | 0.0021 |
+| p2p-Gnutella08 | 0.0015 | 0.0051 | 0.0196 | 0.0314 | 0.0120 |
+
+That continuous quantity was not registered and is not scored. The locator also shows that
+the non-backtracking threshold is not the effective critical point on the larger graphs: χ
+peaks at 3.0 on ca-GrQc and facebook_combined and at 2.35 on ca-HepTh, against m = 1.0.
+
+**Disclosed during the run.** Three tolerances in the controller were loosened after they
+stopped the run, each tied to a documented numerical bound:
+- the β_c identity check, from a hand-set 1e-12 to the eigensolver's own 1e-8;
+- duplicate rows left by a host reset, now reconciled;
+- refit score columns, compared within 1e-6 (the `n_jobs=-1` reproducibility bound of §16).
+
+No prediction, rule, threshold or target changed.
+
+**Claim** *(set 2026-11-23)*. Within radius 3, the horizon of mean IC spread does not peak
+near the epidemic threshold. On both primary networks it sits at the largest radius fitted,
+at every multiple from 0.8 to 3.0 × β_c. Whether r\* depends on β beyond radius 3 is
+untested; a radius-4 extension would be a new registration. *(The wording was left open on
+2026-11-02 with one constraint: "H1 is not supported at r ≤ 3" is allowed, "r\* is invariant
+to β" is not. The claim keeps to it.)* Evidence: `results/phase6_5_beta/` (`rstar.csv`, the per-multiple sweeps,
+`locator/`) and the scored addendum in the [lanes preregistration](prereg/prereg_phase6_5_lanes.md).
+
+## Complex contagion: is threshold spread less local than IC spread? *(scored 2026-11-02)*
+
+Independent Cascade is simple contagion: one active neighbour can be enough. Under
+**complex contagion** a node activates only when at least a fraction θ of its neighbours are
+active. Reinforcement of that kind is the textbook case for "influence depends on wide
+bridges, not hubs", so it is where a longer horizon would be expected.
+
+**Two corrections to the original proposal came first.**
+- Linear Threshold with uniform random thresholds is *not* complex contagion. It has a
+  live-edge representation, and its single-seed marginal is the weighted-cascade
+  convention: submodular, simple.
+- The genuine arm is a **fixed fractional threshold** θ. The seed is the closed
+  neighbourhood N[i], so a single seed is not trivially stuck below θ.
+
+The cascades are deterministic (`influence/threshold_dynamics.py`).
+
+**Gate.** A node *ignites* if its cascade exceeds 5% of the network. Fits ran only where
+the ignition fraction lies in [0.1, 0.9], at θ ∈ {0.1, 0.2}. **3 of 10 (network, θ) pairs passed, all at
+θ = 0.2:** ca-GrQc, ca-HepTh and email-Eu-core. The passing targets are near-binary: a node
+ignites to one global size or fizzles.
+
+**Prediction:** r\*(spread_θ) ≥ r\*(spread_mean) + 1. **Counter:** ignition is decided by
+whether N[i] touches a vulnerable pair, so r\* ≤ 2.
+
+Relative ε = 0.05, tier `node+edge+subgraph`, 320 cells per network:
+
+| network | τ r=0 | r=1 | r=2 | r=3 | r\*(spread_θ) | r\*(spread_mean) | outcome |
+|---|---:|---:|---:|---:|---:|---:|---|
+| email-Eu-core | 0.689 | 0.757 | 0.764 | 0.764 | 1 (10/10) | 1 | counter |
+| ca-GrQc | 0.308 | 0.504 | 0.586 | 0.595 | 2 (10/10) | 1 | both |
+| ca-HepTh | 0.405 | 0.517 | 0.613 | 0.620 | 2 (10/10) | 2 | counter |
+
+**Verdict (registered): prediction NOT SUPPORTED, counter SUPPORTED.** ca-GrQc satisfies
+both and counts for neither. Three checks agree with the verdict pair for pair:
+- the binary secondary target `ignites_θ`;
+- Somers' D in place of τ-b;
+- ε = 0.02.
+
+The IC-specific dynamic tier adds nothing to either threshold target.
+
+**The main qualification is that the flattening belongs to the features, not the dynamics.**
+Because the threshold model is deterministic, what a radius-r observer can know about a
+node's cascade is exactly computable: run the cascade with only the r-ball allowed to
+activate (`influence/threshold_local.py`). Against that exact scalar:
+
+| network | learned τ, r=2 → 3 | exact r-local τ, r=2 → 3 → 5 |
+|---|---|---|
+| email-Eu-core | 0.764 → 0.764 | 0.802 → 0.818 → 0.998 |
+| ca-GrQc | 0.586 → 0.595 | 0.533 → 0.622 → 0.705 |
+| ca-HepTh | 0.613 → 0.620 | 0.613 → 0.696 → 0.774 |
+
+- At r = 3 the learned forest is **below** a single untrained radius-3 scalar on all three
+  networks, by 0.054, 0.027 and 0.076 τ.
+- The exact information keeps rising through r = 5 on the collaboration graphs.
+
+So the lane supports "with this project's feature tiers, threshold spread is no less local
+than mean IC spread". It does **not** support "threshold influence is decided within two
+hops", which the exact probe rejects on all three networks. That reading is inference,
+reported in the scored addendum.
+
+A bias toward the counter was registered in advance. Nodes that fizzle at size k_i + 1
+make up 33–42% of the network and are ranked by degree alone; this is why email's r\* is 1.
+
+**Claim** *(set 2026-11-23)*. With this project's structural features, the learned horizon of
+fixed-fraction threshold spread is no longer than that of mean IC spread. This holds at
+θ = 0.2 on the three networks that pass the ignition gate. The exact r-local threshold cascade
+keeps gaining rank information to r = 5 on the two collaboration graphs, so the short learned
+horizon belongs to the features, not the dynamics. The lane does not show that threshold
+influence is decided within two hops. Evidence: `results/phase7_threshold/` (`gate.json`,
+`rstar.csv`, `curves.csv`, `somers.csv`, `verdict.json`), scored addendum in the
+[lanes preregistration](prereg/prereg_phase6_5_lanes.md).
+
+## Does the degree-tail exponent set the horizon? *(certificate on a synthetic corpus, scored 2026-11-02)*
+
+The real corpus cannot separate structural variables (§21). This lane ran the structural
+control arm of §14 for the first time, as a minimum viable version:
+- **Corpus:** eight Chung–Lu graphs at n = 5000, ⟨k⟩ = 6, γ_target ∈ {2.1, 2.3, 2.5, 2.8,
+  3.0, 3.3, 3.6, 4.0}, plus ER, BA and WS controls, at 1.5 × β_c.
+- **Protocol:** reduced. spread_mean and betweenness, three tiers, five seeds.
+- **Primary statistic:** the continuous ratio ρ̄ = τ₁/τ₃, the share of radius-3 performance
+  already reached at radius 1, rather than the integer r\*. Within the γ family, γ and ⟨k⟩
+  structure are collinear and r\* takes at most four values; the registration said so.
+
+**Prediction:** ρ̄ decreases with γ. Registered rule: Kendall T(γ_target, ρ̄) ≤ −0.571 at
+n = 8, and an end-to-end gap larger than 2·sd_pool.
+
+| γ_target | 2.1 | 2.3 | 2.5 | 2.8 | 3.0 | 3.3 | 3.6 | 4.0 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| τ₁ | .927 | .924 | .917 | .899 | .887 | .889 | .907 | .919 |
+| τ₃ | .937 | .942 | .943 | .944 | .946 | .941 | .943 | .946 |
+| ρ̄ | .989 | .981 | .973 | .952 | .938 | .944 | .962 | .972 |
+| r\* (ε = .05) | 1 | 1 | 1 | 1 | 2 | 2 | 1 | 1 |
+
+**Verdict (registered): FLAT.** T = −0.429, short of −0.571. The stop rule fires, so the
+31-graph corpus is not fitted.
+
+Reported beside it, not scored:
+- **Controls:** ρ̄ is .971 on ER, .932 on BA and .724 on WS (p = 0.1). WS is the only graph
+  that needs radius 3, and it has by far the smallest non-backtracking spectral gap (.046,
+  against .59–.82 elsewhere; `influence/nb_spectrum.py`).
+- **Betweenness:** T = +0.571, which the scorer labels "counter supported". That is exactly at the threshold; one swapped pair would make it
+  flat. Every betweenness r\* is 1.
+- **Spectral gap:** it and the localization-duel ratio are near-collinear along γ (Kendall
+  −0.857), so "the gap adds nothing once the duel ratio is controlled" cannot be tested on
+  this family.
+
+**Realisation noise.** A calibration was registered after scoring: three more generator
+seeds at γ ∈ {2.1, 3.0, 4.0}.
+- Graph-to-graph sd of ρ̄ is 0.0033, **six times** the fitting-seed sd (0.0005) that the
+  registered magnitude condition used.
+- The end-to-end gap still clears two realisation sd, by 2.7× rather than 18×.
+- The dip at γ = 3.0 recurs in every new draw, with the order ρ̄(3.0) < ρ̄(4.0) < ρ̄(2.1)
+  each time. Dip D = −0.032, SE 0.0019.
+
+**Reading (inference).** FLAT means "no monotone trend", not "γ does not matter". On this
+generator, at n = 5000 and ⟨k⟩ = 6, ρ̄ depends on γ non-monotonically, and a Kendall trend
+rule cannot see a U-shape. The dip is not explained by the spectral gap. Along γ, n rises
+4303 → 4965 and ⟨k⟩ falls 6.82 → 6.05; that drift is an unexcluded candidate. On every
+Chung–Lu graph radius 1 already reaches 94–99% of radius 3, so the locality question on this
+family concerns the last 1–6% of τ.
+
+Two things follow.
+- **Method:** a noise yardstick built from fitting seeds on one graph per condition
+  understates the noise about sixfold. Later synthetic trend tests need several generator
+  realisations per condition, with their spread as the yardstick.
+- **Downstream:** the degree-tail exponent is not to be treated as a predictor of locality.
+
+**Claim** *(set 2026-11-23)*. The family is Chung–Lu graphs at n ≈ 5000, ⟨k⟩ ≈ 6,
+γ ∈ [2.1, 4.0]. On it, the share of radius-3 accuracy that radius 1 already reaches on mean
+IC spread has no monotone trend in the degree-tail exponent; the registered verdict is FLAT.
+It varies non-monotonically by about 0.05, with a dip at γ = 3.0 that recurs in every
+generator draw and that the spectral gap does not explain. The degree-tail exponent is
+therefore not a predictor of locality on this family. This does not show that γ is
+irrelevant: n and ⟨k⟩ drift along γ and are not excluded. Evidence: `results/phase7_certificate/` (`ratios.csv`,
+`verdict.json`, `realisations/`), two addenda in the
+[lanes preregistration](prereg/prereg_phase6_5_lanes.md).
+
+## Closed-form local rules at matched radius, on every target *(2026-11-14)*
+
+§26f compared the forest with one closed form, b_k, on betweenness.
+`analysis/analyse_closed_form.py` widens that to every target. At each radius it scores
+every classical local centrality already in the cache, each only at the radius it needs:
+- degree, H-index, collective influence, local gravity, semilocal centrality,
+  non-backtracking walks, reach within r and ego-betweenness;
+- truncated percolation reach `perc_reach_r` (dynamic tier: it uses p, which the
+  structural forest does not see; flagged wherever it wins).
+
+Nothing is fitted. The best rule at each radius is chosen in-sample, which favours the rules.
+Betweenness uses the reported log1p arm. Full tables: `results/RESULTS_closed_form.txt`.
+
+**Within a graph, the forest beats the best single rule at every radius ≥ 1 by more than two
+seed sd in all but two (network, target) cells:** ca-GrQc spread_cv at r = 1 (vs `nbw_2`)
+and p2p-Gnutella08 spread_mean at r = 1 (vs `nbw_2`). The margins are largest where the
+target is not a smooth function of size. At r = 2–3 they are:
+- +0.12 to +0.45 τ on spread_cv and spread_resid, except on email-Eu-core (+0.02 to +0.08);
+- +0.11 to +0.13 τ on facebook spread_mean and betweenness;
+- +0.02 to +0.07 τ on the other four networks' spread_mean and betweenness.
+
+**At r = 0 the forest is *below* degree on spread_mean and betweenness in 9 of 10 cells.**
+The exception is ca-GrQc betweenness. The forest can at best reproduce the degree ranking
+there. Scored out of fold, it breaks degree's ties differently in each fold, and its fold
+models are also non-monotone in degree. The gap is 0.014–0.046 τ, 11–63 seed sd. So **the
+r = 0 point of those curves understates the degree baseline**, and the gain from r = 0 to
+r = 1 is overstated by the same amount. That amount is small beside the r = 0 → 1 jumps it
+sits in. On the volatility targets the sign is mixed.
+
+The comparison has one weakness. The best-rule list includes the dynamic-tier
+`perc_reach_r`, a non-local rule. Against the best *structural* rule the forest's margins
+only grow.
+
+## Leave-one-graph-out transfer *(pre-registered 2026-11-14)*
+
+Every P(r) above is measured inside one graph: 5-fold out-of-fold predictions trained on 80%
+of the same network's labels. An observer who cannot see the graph cannot label 80% of it, so
+the deployable version trains elsewhere. `probes/probe_transfer.py` holds each network out in
+turn and trains on the other four:
+- up to 2,000 nodes per training network;
+- each network's target replaced by its within-network percentile;
+- the richest structural tier at r = 0..3;
+- three seeds;
+- `spread_mean` and `betweenness`.
+
+The protocol and four predictions are in [`prereg/prereg_transfer.md`](prereg/prereg_transfer.md).
+
+**Registered results** (`results/RESULTS_transfer.txt`). At r = 3, mean transfer τ is 0.43
+on spread_mean and 0.76 on betweenness:
+
+| prediction | verdict | values |
+|---|---|---|
+| P1: transfer below within-graph on every network at r=3, mean gap ≥ 0.02 (spread_mean) | supported | mean gap +0.52 |
+| P2: the radius gain survives transfer on ≥ 4/5 | spread_mean **not supported** (2/5); betweenness supported (4/5) | — |
+| P3: betweenness gap ≥ 0.05 on a dense network | supported | email +0.086, facebook +0.338 |
+| P4: transfer beats the best closed-form rule on ≥ 3/5 (spread_mean) | **not supported** (1/5); counter supported | — |
+
+Transfer **collapses** on three networks: at r = 3 spread_mean τ is 0.32 on email-Eu-core,
+−0.18 on facebook_combined and 0.20 on p2p-Gnutella08, against ≥ 0.92 within each graph. On
+those networks adding radius makes transfer *worse*.
+
+Two post-hoc arms were declared in dated addenda and are not scored.
+- **Without `degree_normalized`** (which divides by n): almost no change. Graph size is not
+  the cause.
+- **Every feature as its within-graph percentile:** transfer recovers to a mean τ of 0.88
+  at r = 3 on spread_mean, 0.06 below within-graph. The candidate cause is covariate shift in
+  raw feature scale: a dense graph's count features lie outside the sparser training graphs'
+  range, and a forest cannot extrapolate. A percentile needs each column's distribution over
+  the whole graph, so this arm is not a strictly local predictor. Even then one closed-form
+  rule matches or beats the transferred forest on 3 of 5 networks for spread_mean, and on
+  all 5 for betweenness.
+
+**What this does to the project's claim (inference).** The within-graph horizon is a
+property of a model fitted on that graph's own labels. Across graphs, the learned combiner
+loses its advantage over a single local formula unless its inputs are rescaled per graph.
+
+**Provenance caveats (code review, 2026-11-23).** They do not change the direction of any
+verdict, but they qualify the "pre-registered" label:
+- The primary cells were written by a version of the probe whose hash is in no commit, and
+  the resume guard does not compare probe hashes.
+- The preregistration was first committed 47 minutes after the primary run started.
+- The primary feature set includes `degree_normalized`, a graph-size column. The post-hoc
+  arm shows it barely matters.
+- P2's r = 0 and r = 3 cells use different training rows, because the row sample is seeded
+  with the radius. "Paired" is therefore approximate.
+
+**Claim** *(set 2026-11-23, under the provenance caveats above)*. A structural forest
+trained on four networks does not carry its within-graph accuracy to a fifth. On mean IC
+spread it falls from ≥ 0.92 τ within each graph to a mean of 0.43 at r = 3. It beats the best
+single closed-form local rule on only one of five held-out networks. The within-graph horizons
+reported in this document are therefore properties of a model fitted on each graph's own
+labels, not of a portable predictor. Rescaling every feature to its within-graph percentile
+recovers most of the loss. That arm is post hoc and not strictly local, and even with it one
+closed-form rule matches or beats the forest on most networks.
+
+## Can a node read its own locality gap? *(Angle 5, pre-registered 2026-11-23)*
+
+§13's Angle 5 asks how much of a node's betweenness serves pairs it cannot see from its own
+r-ball:
+
+```math
+g_r(v) = 1 − b_r(v) / b(v)
+```
+
+b_r(v) keeps only the pairs with both endpoints within r of v. Shortest paths and their
+counts stay global. `influence/locality_gap.py` computes it by a Brandes recursion that
+limits depth relative to v. `checks/verify_locality_gap.py` checks it against a pair-by-pair
+brute force; the recomputed b(v) matches the cached betweenness to within 1e-14 on all five
+networks. The gap is defined on b > 0 nodes. The question is whether a forest given only the
+r-ball's features can rank nodes by their own gap.
+
+Three arms at each r, scored by Kendall τ-b over seeds 0–4:
+- `full`: the whole structural tier;
+- `leak`: only the boundary-leakiness columns the study proposed: `boundary_porosity`,
+  `edges_leaving_ego`, `local_conductance_2`, the growth ratios;
+- `size`: degree alone.
+
+The registration is [`prereg/prereg_angle5_6.md`](prereg/prereg_angle5_6.md).
+
+**What the target looks like.** The gap is far from uniform across the corpus.
+- On ca-GrQc, ca-HepTh and p2p-Gnutella08, almost every node's brokerage lies beyond its
+  1-ball (median g_1 ≥ 0.998).
+- On facebook_combined, 68% of b > 0 nodes have g_1 = 0 exactly: everything they broker sits
+  among their own neighbours.
+- On email-Eu-core the 3-ball covers nearly the whole graph (median g_3 = 0.002), so r = 3
+  there has almost nothing left to predict.
+
+| network | full r=1 | r=2 | r=3 | leak r=2 | size r=2 |
+|---|---:|---:|---:|---:|---:|
+| ca-GrQc | 0.387 | 0.564 | 0.692 | 0.273 | 0.031 |
+| ca-HepTh | 0.325 | 0.640 | 0.732 | 0.340 | 0.001 |
+| email-Eu-core | 0.456 | 0.598 | 0.358 | 0.129 | 0.066 |
+| facebook_combined | 0.479 | 0.756 | 0.725 | 0.688 | 0.143 |
+| p2p-Gnutella08 | 0.389 | 0.715 | 0.735 | 0.619 | 0.207 |
+
+Seed sd is ≤ 0.016 everywhere except the `size` arm on email-Eu-core (≤ 0.031).
+
+**Verdicts (registered).**
+- **P1, the gap is locally readable: supported, 5/5.** At r = 2 the full arm reaches 0.56–0.76.
+- **P2, leakiness carries it: unresolved.** The leak arm reaches 0.9 of the full arm only on
+  facebook_combined (1/5). The competing mechanism, that hubs broker far pairs so degree
+  orders the gap, is **rejected outright**: degree beats the leak arm on no network, and
+  alone reaches at most 0.21 τ. It is negative at r = 1 on both collaboration graphs.
+
+**Reading (inference).** A node can rank, moderately well, how much of its brokerage it
+cannot see, and that share is not a matter of size. The study's leakiness columns are part of
+the signal, not all of it: at r = 2 the rest of the tier adds 0.07 τ (facebook_combined) to
+0.47 τ (email-Eu-core) over them. Email-Eu-core's fall at
+r = 3 (0.60 → 0.36) is a ceiling artefact of the target, not a loss of information: when the
+ball is the whole graph, g_3 is mostly ties near zero. This is the same power limit the
+locality gate has at r = 3 (§12).
+
+## The archetype map *(Angle 6, pre-registered 2026-11-23)*
+
+An archetype node ranks very differently as a bridge and as a spreader. Here
+Δ(v) = pct_b(v) − pct_s(v), the difference of the within-network percentile ranks of
+betweenness and `spread_mean`, on all nodes. Δ > 0 marks a bridge that spreads less than its
+brokerage suggests; Δ < 0 a spreader that brokers little. Δ is fitted directly at r = 0..3,
+and so are its two parts. Δ̃ = pct(b̂) − pct(ŝ) is the composed version built from the two
+part fits.
+
+| network | Δ r=0 | r=1 | r=2 | r=3 | r\*(Δ) | pct_b r=3 | pct_s r=3 | Δ̃ r=3 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| ca-GrQc | 0.271 | 0.815 | 0.862 | 0.865 | 2 | 0.832 | 0.943 | 0.659 |
+| ca-HepTh | 0.182 | 0.764 | 0.843 | 0.852 | 2 | 0.812 | 0.951 | 0.605 |
+| email-Eu-core | 0.018 | 0.723 | 0.750 | 0.775 | 2 | 0.920 | 0.969 | 0.789 |
+| facebook_combined | 0.173 | 0.778 | 0.874 | 0.881 | 2 | 0.925 | 0.957 | 0.899 |
+| p2p-Gnutella08 | 0.130 | 0.447 | 0.681 | 0.759 | 3 | 0.917 | 0.915 | 0.713 |
+
+r\* is at ε = 0.05. Seed sd is ≤ 0.007 on the direct fits and ≤ 0.024 on Δ̃.
+
+**Verdicts (registered).**
+- **P3, the archetype needs a longer horizon: supported, 5/5.** r\*(Δ) is 2 on four networks
+  and 3 on p2p-Gnutella08. Both parts reach their own horizon at r = 1 in 7 of 10 cases.
+- **P4, the archetype is harder than its parts: unresolved** (2/5; counter 2/5). Δ is
+  0.14–0.16 below its weaker part on email-Eu-core and p2p-Gnutella08. It is *above*
+  pct_b on the two collaboration graphs.
+- **P5, the archetype is more than the difference of its parts: supported, 3/5.** Direct
+  beats composed by +0.206 (ca-GrQc), +0.247 (ca-HepTh) and +0.046 (p2p-Gnutella08); it is
+  below composed on email-Eu-core and facebook_combined.
+- **That support is a tie artefact** (post hoc, declared in a dated addendum with its reading
+  rule fixed before the refit). On b > 0 nodes only, where pct_b has no mass tie, composed
+  matches or beats direct on **every** network: margins −0.010, −0.005, −0.007, −0.019 and
+  −0.004, with seed sd ≤ 0.004. All b = 0 nodes share one tied pct_b, which the true Δ keeps
+  and Δ̃'s continuous b̂ cannot. So, by the addendum's rule, the archetype is **not** more than
+  the difference of its parts. P5's registered verdict stands as scored, but it does not
+  support the claim it was written to test. Evidence: `results/angle5_6_posthoc_b0/`.
+
+**Who the archetypes are** (descriptive; medians of the top and bottom 5% of Δ against the
+whole network; `results/RESULTS_angle5_6.txt`).
+- **Bridges that spread little** (top 5%): every one has b > 0 on every network. On the sparse
+  graphs they are low-degree, unclustered connectors (median clustering 0.00 on ca-GrQc and
+  p2p-Gnutella08, 0.17 on ca-HepTh). Their spread is at or below the network median.
+- **Spreaders that broker little** (bottom 5%): on ca-GrQc these are **all** b = 0 nodes,
+  with median degree 17 and clustering 1.0, and 97% are b = 0 on ca-HepTh. These are clique
+  members, the case §24.1's Proposition singles out: b(v) = 0 exactly when N(v) is a clique.
+  On p2p-Gnutella08 they are degree-2 nodes with median spread 11.6 against 3.2 overall.
+  Inference: on the collaboration graphs the clique is a large co-authored paper; on p2p the
+  two neighbours lead into the high-spread core. Neither was checked node by node.
+
+**Reading (inference).** Seeing that a node's two kinds of importance disagree takes one hop
+more than seeing either kind alone. On the collaboration graphs, Δ is easier to rank than
+betweenness because half of Δ is the b = 0 clique members, whose Δ is set by spread alone.
+The archetype map is therefore mostly two populations, cliques and thin connectors, and each
+is recognisable from its 2-ball.
+
+**Claim** *(set 2026-11-24)*. A node's own r-ball ranks the share of its betweenness that lies
+beyond that ball at τ 0.56–0.76 at r = 2 on all five networks. Degree contributes almost
+nothing to it, and the boundary-leakiness columns alone recover it on one network only.
+Nodes whose bridge rank and spreader rank disagree need one hop more to identify than either
+rank alone (r\* = 2–3, against r = 1 for most of the parts). That disagreement is predicted
+no better directly than by subtracting the two separately predicted ranks. Evidence:
+`results/angle5_6/` (`cells.csv`, `targets_*.csv`, `verdict.json`, `run_meta.json`),
+`results/RESULTS_angle5_6.txt`, `results/angle5_6_posthoc_b0/`.
+
 # PART VIII — GLOSSARY
 
 > **Positioning:** the lane plan is registered in
@@ -3932,8 +4492,8 @@ table and verdicts are in the [scored preregistration](prereg/prereg_phase6_5_la
 > P(r) measures performance of fitted estimators under the declared observation
 > convention (ball plus boundary degrees), not the true information ceiling. The
 > connection to predictive V-information is conceptual; no V-information estimate
-> has been computed. The truncated-IC and seed-set results appear immediately above;
-> other lane predictions remain unscored until their validated runs complete.
+> has been computed. *(Updated 2026-11-23.)* Every registered lane prediction has now been
+> scored, and the results appear in the sections immediately above.
 
 Every technical term and mathematical expression used in this document, in plain language.
 
@@ -4007,6 +4567,13 @@ Every technical term and mathematical expression used in this document, in plain
 | **Live-edge graph** | One sample of which edges successfully transmit. |
 | **Mean-field estimate** | A simplified threshold formula that ignores network correlations; inaccurate on sparse graphs. |
 | **Ignition probability** | The chance a cascade exceeds some large size instead of fizzling. |
+| **Simple / complex contagion** | Simple: one active neighbour can be enough (IC, and Linear Threshold with random thresholds, which is simple despite its name). Complex: activation needs reinforcement from several neighbours. |
+| **Fractional threshold**, θ | The complex-contagion model used here: a node activates once at least a fraction θ of its neighbours are active. It is deterministic. |
+| **N[i] seeding** | Seeding the closed neighbourhood (i and all its neighbours) rather than i alone, so that a single seed is not trivially stuck below θ. |
+| **spread_θ / ignites_θ** | The threshold cascade size from N[i], and the indicator that it exceeds 5% of the network. |
+| **Ignition gate** | The registered pre-check that a threshold arm is fitted only where the ignition fraction lies in [0.1, 0.9]. Otherwise the target is nearly constant. |
+| **Infection-rate multiple**, m = β/β_c | How far above (or below) its own threshold a network is run. The main sweep uses m = 1.5; the β-sweep varies it. |
+| **Criticality locator**, m\*_χ | The multiple at which between-node variability of cascade size peaks: an empirical estimate of the effective critical point, which on finite graphs need not be m = 1. |
 
 ## 30. Linear algebra and spectra
 
@@ -4020,6 +4587,7 @@ Every technical term and mathematical expression used in this document, in plain
 | **Non-backtracking walk** | A walk that never immediately steps back where it came from. |
 | **Hashimoto / non-backtracking matrix**, B | The matrix encoding those non-reversing steps, defined on directed edges. |
 | **Ihara-Bass identity** | A result letting you get B's leading eigenvalue from a smaller 2n × 2n matrix. |
+| **Non-backtracking spectral gap** | 1 − \|λ₂\|/λ₁ for the non-backtracking spectrum. A small gap means slow mixing: the graph is close to splitting into weakly linked regions, as in a ring lattice. |
 | **Power iteration / Arnoldi** | Numerical methods for finding the leading eigenvalue of a large sparse matrix. |
 | **Identity matrix**, I | Ones on the diagonal, zeros elsewhere; the "do nothing" matrix. |
 | **Degree diagonal**, D | A matrix with each node's degree on the diagonal. |
@@ -4056,6 +4624,8 @@ Every technical term and mathematical expression used in this document, in plain
 | **R²** | Fraction of variance explained. Secondary here. |
 | **Coefficient of variation (CV)** | Standard deviation divided by mean — relative variability, comparable across scales. |
 | **Skew** | Asymmetry of a distribution; influence is heavily right-skewed. |
+| **Somers' D** | An asymmetric rank correlation that treats ties in the truth differently from τ-b. Used as a robustness check where targets are near-binary. |
+| **Kendall trend statistic**, T | Kendall's τ between a design variable and an outcome across conditions (e.g. γ against ρ̄). At n = 8 conditions, \|T\| ≥ 0.571 is the registered threshold. |
 
 ## 33. Project-specific terms
 
@@ -4065,15 +4635,28 @@ Every technical term and mathematical expression used in this document, in plain
 | **Global measure** | Requires the whole graph; may be a target or a rival baseline, never an input. |
 | **Locality horizon**, r\*(ε) | The smallest radius whose performance reaches (1−ε) of the best we measured. |
 | **Locality budget** | The general question of how much neighbourhood you can afford to look at. |
-| **Locality gap**, g_r(v) | The fraction of a node's influence that comes from structure beyond r hops. |
+| **Locality gap**, g_r(v) | The fraction of a node's influence that comes from structure beyond r hops. As measured (2026-11-23): 1 − b_r(v)/b(v), the share of a node's betweenness serving pairs not both inside its r-ball; defined where b > 0. |
 | **Depth vs richness** | Looking further out (more hops) versus describing the same view more elaborately (more tiers). |
 | **Tier** | Whether a feature describes a node, its edges, or small subgraphs it sits in. |
 | **Hop tag** | The smallest radius at which a feature can be computed. |
 | **Depth = radius** | An r-layer graph neural network sees exactly the r-ball, so "how far to look" and "how deep a network" are the same question. |
 | **Failure atlas** | The profile of nodes local prediction gets most wrong, and what they have structurally in common. |
 | **Hidden influencer** | A node whose true influence is high but which local features under-predict. |
-| **Archetype node** | A node scoring very differently on two influence definitions — e.g. strong bridge, weak spreader. |
+| **Archetype node** | A node scoring very differently on two influence definitions — e.g. strong bridge, weak spreader. As measured (2026-11-23): an extreme of Δ(v) = pct_b − pct_s. |
 | **Provenance record** | The log of exactly what preprocessing was applied to a network. |
+| **Observer view** | What a radius-r observer is given: the induced r-ball plus one stub per outside neighbour of each boundary node, so boundary degrees are true. The locality gate checks every feature against it. |
+| **Noise-normalised horizon**, r\*_noise | The smallest radius whose τ is within two paired seed sd of the ceiling. It is the β-sweep's primary rule, and it replaces a fixed ε with the run's own noise. |
+| **Certificate ratio**, ρ̄ = τ₁/τ₃ | The share of radius-3 performance already reached at radius 1. It is continuous, so it can show a trend where the integer r\* cannot move. |
+| **Realisation noise** | Variation between independent draws of a generated graph at the same settings. On the certificate corpus it is six times the fitting-seed noise, so a yardstick built from one graph per condition is too small. |
+| **E(r)** | The truncated local IC predictor: mean cascade size cut off after r live steps, computed exactly from the r-ball. It is not trained. |
+| **Exact r-local threshold scalar**, trunc_r | The threshold cascade run with only the r-ball allowed to activate: exactly what a radius-r observer can know about a deterministic cascade. |
+| **Greedy seed set** | A set of seeds built one at a time, each chosen for its marginal gain given those already chosen. It is the reference against which "top individually strong nodes" is scored. |
+| **Branch share / branch entropy** | How a node's second shell divides among its first-hop branches: the largest branch's share, and the entropy of the distribution. |
+| **NB walk counts** | Number of non-backtracking walks of length 1–3 from a node: a classical iterative centrality truncated at radius. |
+| **Reconstruction (R²) gate** | A registered pre-check that a candidate feature is *not* already a function of the existing table, measured by held-out R². High R² does not prove the feature is useless; only an add-one fit against the target shows that. |
+| **Add-one fit** | The existing tier plus one new feature group, paired by seed against the tier alone. It is the test of whether a new feature adds predictive value. |
+| **Closed-form local rule** | A classical local centrality (degree, H-index, Collective Influence, NB walks, ...) used directly as the prediction, with nothing fitted. |
+| **Leave-one-graph-out transfer** | Train on all networks but one and predict the held-out network: the deployable version of the problem, since no labels exist on a new graph. |
 
 ## 34. Mathematical notation
 
@@ -4109,6 +4692,10 @@ Every technical term and mathematical expression used in this document, in plain
 | P(r) | Best performance achievable using only the r-ball |
 | τ | Kendall's tau |
 | ρ | Fraction of edges deleted (robustness experiments) |
+| ρ̄ | Certificate ratio τ₁/τ₃ (not the same symbol as ρ above) |
+| m | Also: the infection-rate multiple β/β_c in the β-sweep (context decides) |
+| θ | Fractional activation threshold (complex contagion) |
+| γ | Degree-tail exponent; γ_target is the generator's setting |
 | g_r(v) | Locality gap of node v at radius r |
 | Δ(v) | Rank difference — used for both archetypes and failures |
 | CI_ℓ(i) | Collective Influence of i at radius ℓ |
@@ -4128,9 +4715,9 @@ Every technical term and mathematical expression used in this document, in plain
 
 | Risk | Status / mitigation |
 |---|---|
-| Three networks is a small corpus | **Partly addressed (2026-08-27).** Now five: ca-HepTh and facebook_combined added as a matched pair, one per arm. Three findings were revised and one reversed outright, so the concern was well founded. Five is still small; the synthetic corpus (§14) remains unswept |
-| Single-graph CV is not true transfer | Still open. Train and test on separate networks as the corpus grows |
-| Depth-beats-richness may reflect a thin subgraph tier | **Resolved, and it amended the finding twice.** With genuinely independent edge structure AND graphlet orbits, the subgraph tier helps the dynamical targets on **all five** networks, significantly, at r=1 on ten of ten (network, target) pairs — traced by ablation to the 4-node to 5-node step. Depth still dominates by roughly 9:1 on Gnutella `spread_mean` at r=1. Both remaining sub-questions are now answered: 5-node NODE orbits are a decisive win, 5-node EDGE orbits are not (`analysis/analyse_edge5.py`, largest gain anywhere +0.0020, several significantly negative) |
+| Three networks is a small corpus | **Partly addressed (2026-08-27).** Now five: ca-HepTh and facebook_combined added as a matched pair, one per arm. Three findings were revised and one reversed outright, so the concern was well founded. Five is still small. *(2026-11-23)* Only the γ family and the controls of the synthetic corpus (§14) have been fitted, on the certificate's reduced protocol; the clustering, assortativity and community families remain unswept |
+| Single-graph CV is not true transfer | **Tested 2026-11-14, and the concern was well founded.** Under leave-one-graph-out transfer on raw features, spread_mean τ at r = 3 collapses on three of five networks (email 0.32, facebook −0.18, p2p 0.20). Per-graph percentile features recover most of it (mean 0.88), but that arm is post hoc and not strictly local, and a single closed-form rule still matches or beats it on 3 of 5 networks. Every within-graph horizon in this document is a property of a model fitted on that graph's own labels. See "Leave-one-graph-out transfer" |
+| Depth-beats-richness may reflect a thin subgraph tier | **Resolved, and it amended the finding twice.** With genuinely independent edge structure AND graphlet orbits, the subgraph tier helps the dynamical targets on **all five** networks, significantly, at r=1 on ten of ten (network, target) pairs — traced by ablation to the 4-node to 5-node step. Depth still dominates by roughly 9:1 on Gnutella `spread_mean` at r=1. Both remaining sub-questions are now answered: 5-node NODE orbits are a decisive win, 5-node EDGE orbits are not (`analysis/analyse_edge5.py`, largest gain anywhere +0.0020, several significantly negative). **Reversed 2026-09-12 (§20, §26k.3).** The r=1 gain came from six 5-node orbits mis-tagged hop 1. On the corrected tags the r=1 subgraph gain is zero on every spread target, and 5-node node orbits add nothing over 4-node at r=1. What survives of the richness side is +0.001 to +0.006 at r ≥ 2, plus facebook's betweenness rung (+0.0436 at r=2, log1p). Depth beats richness more clearly than this row once said |
 | High correlation mistaken for redundancy | **Caught.** `orbit_04` is 0.99 rank-correlated with existing columns and still gives a ten-sigma gain. The effective-dimensionality figure measures monotone redundancy only; it is not a test of predictive redundancy, and §20 says so |
 | Feature count mistaken for information | **Fixed.** `analysis/analyse_features.py` checks closed-form identities to machine precision, reports effective dimensionality, and tests each tier against the tiers below it. `checks/verify_pipeline.py` §6c carries a standing guard |
 | A mechanistic feature might beat structural proxies | **Tested, and it does not.** The `dynamic` tier (a truncated local percolation estimate, assuming knowledge of p) adds at most +0.0006 over the full structural tier on any network or target — within noise everywhere |
@@ -4140,7 +4727,7 @@ Every technical term and mathematical expression used in this document, in plain
 | Results indistinguishable from noise | **Partly addressed.** Ten seeds quantify seed variability; A7 quantifies conditional target noise. The paired follow-through measures dynamic-tier paired gains, but headline structural-tier stars and total uncertainty remain unresolved (§26h, §26j). |
 | Cross-network comparison confounded by p | **Fixed.** All five networks run at p = 1.5 × β_c and 4,000 sims. email-Eu-core previously ran at 1.2 × |
 | Hop tags misdescribe what a radius grants | **Fixed.** Ten neighbour-structure features moved from hop 1 to hop 2; see §5 |
-| Betweenness result is a tie-breaking artefact | **Disclosed and quantified.** See §22 |
+| Betweenness result is a tie-breaking artefact | **Disclosed and quantified.** See §24 *(this row cited §22 until 2026-11-23)* |
 | Cost/quality frontier built on a broken cost model | **Fixed.** `feature_cost` sums the timed extraction groups a cell actually used |
 | Cascade estimates too noisy | Standard-error report built into every run; all five networks pass |
 | Feature leakage | `assert_no_leakage` runs on every grid cell, not once |
@@ -4150,14 +4737,27 @@ Every technical term and mathematical expression used in this document, in plain
 | Results not reproducible across rebuilds | **Fixed, with a stated limit.** `environment.yml` pins versions and the BLAS implementation; `cache_meta_<tag>.json` records the versions each result was produced under. Reproducible to 5e-08 in τ at `n_jobs=-1`, bit-exact at `n_jobs=1` — see §16 |
 | Failure atlas could rediscover regression to the mean | **Fixed.** The residual is standardised within bins of true influence, removing both the shrinkage level and the non-constant scale. The report prints the median true percentile of each tail as the check |
 | Atlas tails might just be "the noisy periphery" | **Caught and fixed.** They were, before standardising — both tails profiled identically. The directional under-vs-over contrast is now reported alongside, and it is the table that carries the finding |
-| Directional-blind-spot / saturation correspondence rests on three points | Open. The generated corpus (§14) is what turns it into a measured relationship |
+| Directional-blind-spot / saturation correspondence rests on three points | Open. The generated corpus (§14) is what turns it into a measured relationship. The certificate run did not profile failure tails, so it does not bear on this row |
+| A synthetic trend test judged against fitting-seed noise | **Measured on the certificate corpus.** Realisation noise was six times the fitting-seed sd. Later synthetic trend tests need several generator realisations per condition |
+| Registered predictions scored on a provenance that cannot be replayed | **Found in the transfer lane (2026-11-23 review).** Its primary cells came from an uncommitted probe version, and the resume guard does not compare probe hashes. The verdicts reproduce from the committed analysis. Whether the guard should bind the probe hash is open |
 
 **Open decisions:**
 
 - Which edge-probability convention to headline (weighted cascade is the most defensible default for social networks; uniform is what the percolation shortcut supports).
-- Whether to add a threshold model (Linear Threshold) as a second dynamics arm.
-- When to bring synthetic generation back in for the criticality sweep.
+- ~~Whether to add a threshold model (Linear Threshold) as a second dynamics arm.~~
+  **Done differently (2026-11-02).** Linear Threshold with random thresholds turned out to
+  be simple contagion. The genuine second arm, a fixed fractional threshold with N[i]
+  seeding, was run as the complex-contagion lane.
+- ~~When to bring synthetic generation back in for the criticality sweep.~~ **Both done
+  (2026-11-02), separately.** The criticality sweep ran on the real corpus (the β-sweep,
+  no peak at r ≤ 3). Synthetic generation came back for the certificate, at 1.5 × β_c
+  only, because the β-sweep's stop rule fired.
 - ~~Whether 5-node graphlets justify their cost over 4-node.~~ ~~**Answered: yes.**~~
+  **Closed 2026-11-23 as "keep, no claim".** They stay in the default subgraph tier,
+  because dropping them would change every published subgraph-tier cell. The cost is
+  one-off at stage 1, not per fit. No write-up may claim they earn it. If a claim is ever
+  wanted, the test is a pre-registered paired 4-node against 5-node ablation at r = 2 and
+  r = 3. The re-opening note below is kept.
   **Re-opened.** The "yes" below rested on six 5-node orbits
   tagged hop 1 that reach two hops (P1-01). On the corrected registries the 5-node step at
   radius one flags **0 of 20** cells across five networks and four targets (§26k.3,

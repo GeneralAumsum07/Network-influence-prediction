@@ -1,0 +1,87 @@
+==============================================================================
+Angle 5 (locality gap) and Angle 6 (archetype map) - scored against
+docs/prereg/prereg_angle5_6.md. Kendall tau-b, mean (sd) over seeds 0-4.
+==============================================================================
+
+TARGETS (descriptive). g_r on b > 0 nodes: median, share == 0, share > 0.9
+  ca-GrQc            n_b>0= 1870  g_1 0.999 / 0.03 / 0.96   g_2 0.977 / 0.03 / 0.94   g_3 0.845 / 0.04 / 0.37
+  ca-HepTh           n_b>0= 4446  g_1 0.999 / 0.01 / 0.99   g_2 0.977 / 0.01 / 0.96   g_3 0.828 / 0.01 / 0.34
+  email-Eu-core      n_b>0=  837  g_1 0.751 / 0.00 / 0.09   g_2 0.059 / 0.04 / 0.00   g_3 0.002 / 0.25 / 0.00
+  facebook_combined  n_b>0= 3697  g_1 0.000 / 0.68 / 0.12   g_2 0.000 / 0.80 / 0.04   g_3 0.000 / 0.87 / 0.00
+  p2p-Gnutella08     n_b>0= 4547  g_1 0.998 / 0.00 / 1.00   g_2 0.843 / 0.00 / 0.22   g_3 0.358 / 0.00 / 0.01
+
+ANGLE 5 - g_r from the r-ball. Arms: full / leak / size
+  network             r             full             leak             size
+  ca-GrQc             1   0.3865 (0.0037)   0.2012 (0.0128)  -0.0567 (0.0052)
+  ca-GrQc             2   0.5641 (0.0052)   0.2726 (0.0063)   0.0305 (0.0045)
+  ca-GrQc             3   0.6919 (0.0025)   0.5181 (0.0042)   0.1932 (0.0095)
+  ca-HepTh            1   0.3247 (0.0063)   0.1198 (0.0083)  -0.1166 (0.0019)
+  ca-HepTh            2   0.6397 (0.0015)   0.3402 (0.0059)   0.0010 (0.0022)
+  ca-HepTh            3   0.7321 (0.0018)   0.5576 (0.0021)   0.2347 (0.0016)
+  email-Eu-core       1   0.4556 (0.0129)   0.1442 (0.0189)   0.0548 (0.0100)
+  email-Eu-core       2   0.5980 (0.0034)   0.1292 (0.0051)   0.0664 (0.0239)
+  email-Eu-core       3   0.3579 (0.0157)  -0.0104 (0.0175)  -0.1080 (0.0310)
+  facebook_combined   1   0.4793 (0.0029)   0.2398 (0.0065)   0.1223 (0.0088)
+  facebook_combined   2   0.7555 (0.0044)   0.6875 (0.0035)   0.1425 (0.0090)
+  facebook_combined   3   0.7254 (0.0024)   0.6045 (0.0042)   0.0135 (0.0084)
+  p2p-Gnutella08      1   0.3894 (0.0035)   0.2326 (0.0037)   0.1660 (0.0034)
+  p2p-Gnutella08      2   0.7149 (0.0019)   0.6194 (0.0014)   0.2071 (0.0026)
+  p2p-Gnutella08      3   0.7351 (0.0013)   0.5678 (0.0020)   0.2406 (0.0018)
+
+  P1 full tau >= 0.50 at r=2 on >= 4/5: 5/5 | C1 < 0.30 on >= 3/5: 0/5 -> PREDICTION SUPPORTED
+  P2 leak >= 0.9 full AND leak - size > 2 sd on >= 3/5: 1/5 | C2 size >= leak on >= 3/5: 0/5 -> UNRESOLVED
+
+ANGLE 6 - Delta = pct_b - pct_s. Direct fits by r, and r*(eps=0.05)
+  network            target                  r=0              r=1              r=2              r=3  r*
+  ca-GrQc            delta        0.2710 (0.0021)   0.8147 (0.0016)   0.8618 (0.0009)   0.8646 (0.0009)  2
+  ca-GrQc            pct_b        0.5530 (0.0010)   0.8069 (0.0030)   0.8287 (0.0070)   0.8323 (0.0087)  1
+  ca-GrQc            pct_s        0.7796 (0.0009)   0.9092 (0.0009)   0.9408 (0.0003)   0.9431 (0.0002)  1
+  ca-GrQc            delta~       0.0307 (0.0081)   0.5475 (0.0114)   0.6471 (0.0154)   0.6586 (0.0134)  2
+                     r=3: min(parts) - delta = -0.0324;  direct - composed = +0.2060 (sd 0.0129)
+  ca-HepTh           delta        0.1819 (0.0009)   0.7640 (0.0005)   0.8430 (0.0007)   0.8521 (0.0006)  2
+  ca-HepTh           pct_b        0.6585 (0.0022)   0.7966 (0.0005)   0.8108 (0.0004)   0.8123 (0.0005)  1
+  ca-HepTh           pct_s        0.7224 (0.0004)   0.8974 (0.0004)   0.9457 (0.0002)   0.9505 (0.0002)  2
+  ca-HepTh           delta~      -0.0060 (0.0150)   0.5721 (0.0039)   0.6105 (0.0020)   0.6054 (0.0021)  2
+                     r=3: min(parts) - delta = -0.0398;  direct - composed = +0.2466 (sd 0.0021)
+  email-Eu-core      delta        0.0176 (0.0224)   0.7230 (0.0062)   0.7500 (0.0034)   0.7752 (0.0019)  2
+  email-Eu-core      pct_b        0.7811 (0.0029)   0.9125 (0.0015)   0.9195 (0.0009)   0.9199 (0.0008)  1
+  email-Eu-core      pct_s        0.8616 (0.0010)   0.9573 (0.0002)   0.9640 (0.0003)   0.9687 (0.0004)  1
+  email-Eu-core      delta~      -0.0493 (0.0236)   0.7266 (0.0018)   0.7736 (0.0034)   0.7888 (0.0018)  2
+                     r=3: min(parts) - delta = +0.1447;  direct - composed = -0.0136 (sd 0.0033)
+  facebook_combined  delta        0.1726 (0.0051)   0.7778 (0.0020)   0.8735 (0.0010)   0.8814 (0.0006)  2
+  facebook_combined  pct_b        0.5987 (0.0014)   0.8138 (0.0009)   0.9175 (0.0012)   0.9246 (0.0011)  2
+  facebook_combined  pct_s        0.6807 (0.0009)   0.9444 (0.0007)   0.9564 (0.0004)   0.9573 (0.0003)  1
+  facebook_combined  delta~       0.0714 (0.0038)   0.7700 (0.0005)   0.8916 (0.0014)   0.8986 (0.0010)  2
+                     r=3: min(parts) - delta = +0.0432;  direct - composed = -0.0173 (sd 0.0010)
+  p2p-Gnutella08     delta        0.1303 (0.0028)   0.4468 (0.0030)   0.6806 (0.0017)   0.7593 (0.0002)  3
+  p2p-Gnutella08     pct_b        0.8634 (0.0027)   0.9008 (0.0021)   0.9123 (0.0052)   0.9170 (0.0047)  1
+  p2p-Gnutella08     pct_s        0.6744 (0.0011)   0.7955 (0.0010)   0.8864 (0.0005)   0.9154 (0.0002)  2
+  p2p-Gnutella08     delta~      -0.0352 (0.0176)   0.3965 (0.0065)   0.6369 (0.0075)   0.7130 (0.0106)  3
+                     r=3: min(parts) - delta = +0.1561;  direct - composed = +0.0463 (sd 0.0105)
+
+  P3 r*(Delta) >= 2 on >= 3/5: 5/5 | C3 r* <= 1: 0/5 -> PREDICTION SUPPORTED
+  P4 tau(Delta) < min(parts) - 0.05 at r=3 on >= 4/5: 2/5 | C4 tau(Delta) >= min on >= 3/5: 2/5 -> UNRESOLVED
+  P5 direct - composed > 0.02 and > 2 sd at r=3 on >= 3/5: 3/5 | C5 composed >= direct on >= 3/5: 2/5 -> PREDICTION SUPPORTED
+
+ARCHETYPE TAILS (descriptive). Medians in the top 5% of Delta (bridges that
+spread little), the bottom 5% (spreaders that broker little), and all nodes.
+  ca-GrQc
+    top 5%     n=  209  deg     3.0  clust 0.000  poros 0.700  spread     1.11  b=0 0.00
+    bottom 5%  n=  208  deg    17.0  clust 1.000  poros 0.206  spread     2.87  b=0 1.00
+    all        n= 4158  deg     3.0  clust 0.533  poros 0.750  spread     1.17  b=0 0.55
+  ca-HepTh
+    top 5%     n=  432  deg     3.0  clust 0.167  poros 0.674  spread     1.20  b=0 0.00
+    bottom 5%  n=  433  deg     4.0  clust 1.000  poros 0.857  spread     1.81  b=0 0.97
+    all        n= 8638  deg     3.0  clust 0.333  poros 0.803  spread     1.36  b=0 0.49
+  email-Eu-core
+    top 5%     n=   50  deg    17.5  clust 0.353  poros 0.925  spread    18.45  b=0 0.00
+    bottom 5%  n=   51  deg    27.0  clust 0.490  poros 0.909  spread    44.18  b=0 0.04
+    all        n=  986  deg    22.0  clust 0.385  poros 0.910  spread    28.30  b=0 0.15
+  facebook_combined
+    top 5%     n=  202  deg    21.5  clust 0.462  poros 0.872  spread     1.50  b=0 0.00
+    bottom 5%  n=  202  deg    23.0  clust 0.833  poros 0.925  spread     6.94  b=0 0.14
+    all        n= 4039  deg    25.0  clust 0.600  poros 0.862  spread     1.88  b=0 0.08
+  p2p-Gnutella08
+    top 5%     n=  315  deg    10.0  clust 0.000  poros 0.872  spread     3.05  b=0 0.00
+    bottom 5%  n=  315  deg     2.0  clust 0.000  poros 0.974  spread    11.58  b=0 0.36
+    all        n= 6299  deg     3.0  clust 0.000  poros 0.917  spread     3.16  b=0 0.28
